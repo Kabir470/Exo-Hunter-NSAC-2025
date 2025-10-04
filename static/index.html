@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>NASA Exoplanet Live ML Dashboard</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    :root {
+      --bg:#07101c; --bg-alt:#0d1d30; --panel:#132b46; --panel-alt:#1e4061; --accent:#3083ff; --accent-alt:#55c2ff; --warn:#ffcc66; --danger:#ff6f5e; --ok:#4ad890; --text:#e6edf5; --text-dim:#9db4cc; --border:#264968; --radius:12px; --transition:0.25s cubic-bezier(.4,.0,.2,1);
+      --mono:Consolas, Menlo, Monaco, 'Courier New', monospace;
+    }
+    * { box-sizing:border-box; }
+    body { font-family: system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,sans-serif; margin:0; background: linear-gradient(160deg,#051726,#0a2c41 55%, #12395a); color:var(--text); min-height:100vh; display:flex; flex-direction:column; }
+    header { padding:0.8rem 1.4rem; display:flex; align-items:center; gap:1.2rem; background:rgba(4,18,30,0.85); backdrop-filter: blur(14px); position:sticky; top:0; z-index:50; border-bottom:1px solid #0f314d; }
+    header h1 { font-size:1.1rem; letter-spacing:0.06em; text-transform:uppercase; margin:0; font-weight:600; }
+    nav { display:flex; gap:0.35rem; flex-wrap:wrap; }
+    nav button { background:var(--panel); color:var(--text-dim); border:1px solid var(--border); padding:0.55rem 0.9rem; font-size:0.75rem; letter-spacing:0.05em; text-transform:uppercase; border-radius:8px; cursor:pointer; font-weight:600; transition:var(--transition); }
+    nav button.active, nav button:hover { background:var(--accent); color:#fff; border-color:var(--accent); box-shadow:0 4px 16px -4px rgba(47,143,255,0.5); }
+    main { width:100%; max-width:1480px; margin:0 auto; padding:1.2rem 1.2rem 3rem; flex:1; }
+    .layout { display:none; animation:fade .4s ease; }
+    .layout.active { display:block; }
+    @keyframes fade { from { opacity:0; transform:translateY(10px);} to { opacity:1; transform:translateY(0);} }
+    .grid { display:grid; gap:1.2rem; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); }
+    .panel { background:linear-gradient(140deg, var(--panel) 0%, var(--panel-alt) 140%); border:1px solid var(--border); padding:1rem 1.05rem 1.15rem; border-radius:var(--radius); position:relative; overflow:hidden; box-shadow:0 4px 18px -6px rgba(0,0,0,0.5); }
+    .panel h2 { margin:0 0 0.65rem; font-size:0.9rem; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; color:var(--accent-alt); display:flex; align-items:center; gap:0.5rem; }
+    .panel small { color:var(--text-dim); }
+    .panel:before { content:""; position:absolute; inset:0; pointer-events:none; background:radial-gradient(circle at 85% -10%,rgba(255,255,255,0.08),transparent 60%); }
+    button.primary { background:var(--accent); color:#fff; border:1px solid var(--accent); padding:0.55rem 0.9rem; border-radius:8px; cursor:pointer; font-weight:600; font-size:0.8rem; letter-spacing:0.03em; box-shadow:0 4px 14px -4px rgba(49,131,255,0.6); transition:var(--transition); }
+    button.primary:hover:not(:disabled) { background:#3a91ff; }
+    button.primary:disabled { opacity:0.55; cursor:not-allowed; }
+    button.outline { background:rgba(255,255,255,0.04); color:var(--text-dim); border:1px solid var(--border); padding:0.5rem 0.85rem; border-radius:8px; font-size:0.75rem; cursor:pointer; transition:var(--transition); }
+    button.outline:hover { border-color:var(--accent-alt); color:#fff; }
+    .inline { display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center; }
+    label { font-size:0.7rem; text-transform:uppercase; letter-spacing:0.06em; font-weight:500; color:var(--text-dim); display:flex; gap:0.35rem; align-items:center; }
+    select, input[type=number], input[type=text] { background:#0b1f33; border:1px solid var(--border); color:var(--text); padding:0.45rem 0.55rem; border-radius:6px; font-size:0.75rem; min-width:70px; }
+    select:focus, input:focus { outline:1px solid var(--accent); border-color:var(--accent); }
+    code { font-family:var(--mono); font-size:0.7rem; background:#10263d; padding:2px 4px; border-radius:4px; }
+    pre { background:#0d2235; padding:1rem; border-radius:10px; font-size:0.72rem; line-height:1.3; max-height:440px; overflow:auto; box-shadow: inset 0 0 0 1px #14324c; }
+    table { width:100%; border-collapse:collapse; font-size:0.68rem; }
+    th, td { padding:6px 7px; border-bottom:1px solid #183955; }
+    th { background:#123452; text-align:left; position:sticky; top:0; z-index:2; }
+    tbody tr:hover { background:rgba(255,255,255,0.05); }
+    .badge { display:inline-block; padding:2px 6px; border-radius:20px; font-size:0.6rem; letter-spacing:0.05em; font-weight:600; }
+    .b-confirmed { background:linear-gradient(120deg,#37d38d,#2aa36a); color:#072017; }
+    .b-candidate { background:linear-gradient(120deg,#ffce54,#d39d16); color:#241a01; }
+    .b-fp { background:linear-gradient(120deg,#ff7d6a,#d24d38); color:#2d0803; }
+    .muted { color:var(--text-dim); }
+    .flex { display:flex; align-items:center; gap:0.6rem; }
+    .grow { flex:1; }
+    .scroll-x { overflow:auto; }
+    canvas { width:100%; height:160px; background:#0d2235; border:1px solid #14324c; border-radius:10px; }
+    .toolbar { display:flex; gap:0.6rem; flex-wrap:wrap; margin-bottom:0.6rem; }
+    .pill-group { display:flex; gap:0.4rem; flex-wrap:wrap; }
+    .pill { background:#103151; padding:4px 9px; border-radius:20px; font-size:0.6rem; cursor:pointer; letter-spacing:0.05em; border:1px solid #1f4b6d; transition:var(--transition); }
+    .pill.active, .pill:hover { background:var(--accent); color:#fff; border-color:var(--accent); }
+    .footer { text-align:center; font-size:0.65rem; padding:2rem 1rem 1rem; color:var(--text-dim); }
+    .split { display:grid; gap:1.2rem; grid-template-columns:repeat(auto-fit,minmax(420px,1fr)); }
+    .warning { color:var(--warn); font-size:0.65rem; }
+    .status-dot { width:10px; height:10px; border-radius:50%; background:var(--danger); display:inline-block; box-shadow:0 0 0 3px rgba(255,255,255,0.05); }
+    .status-dot.on { background:var(--ok); }
+    .divider { height:1px; background:linear-gradient(90deg,transparent,#1d4261,transparent); margin:0.9rem 0 0.7rem; }
+    .link { color:var(--accent-alt); text-decoration:none; }
+    .link:hover { text-decoration:underline; }
+    .fade-in { animation:fade .4s ease; }
+    .right { text-align:right; }
+    @media (max-width:880px){ nav { width:100%; } }
+  </style>
+</head>
+<body>
+<header>
+  <h1>NASA Exoplanet ML</h1>
+  <nav id="navTabs">
+    <button data-tab="overview" class="active">Overview</button>
+    <button data-tab="train">Train</button>
+    <button data-tab="predict">Predict</button>
+    <button data-tab="discover">Discoveries</button>
+    <button data-tab="explore">Data</button>
+    <button data-tab="insight">Insights</button>
+    <button data-tab="prompt">Prompt</button>
+  </nav>
+  <div style="margin-left:auto;font-size:0.65rem;letter-spacing:0.05em;" id="quickStatus">...</div>
+</header>
+<main>
+  <!-- OVERVIEW -->
+  <div class="layout active" id="tab-overview">
+    <div class="grid">
+      <div class="panel">
+        <h2>Status</h2>
+        <div class="flex" style="margin-bottom:0.6rem;">
+          <span class="status-dot" id="aliveDot"></span>
+          <div id="statusService" class="grow muted" style="font-size:0.7rem;">Checking service...</div>
+          <button class="outline" id="btnRefreshStatus">Refresh</button>
+        </div>
+        <div id="statusDetails" style="font-size:0.66rem;line-height:1.4;white-space:pre-line;" class="mono"></div>
+        <div class="divider"></div>
+        <div style="font-size:0.6rem;" class="muted">Model backend auto-detected (GPU if available). Re-train in Train tab.</div>
+      </div>
+      <div class="panel">
+        <h2>Training History</h2>
+        <canvas id="historyChart"></canvas>
+        <div class="divider"></div>
+        <div id="historyMeta" style="font-size:0.65rem;" class="muted">No history yet.</div>
+        <button class="outline" id="btnReloadHistory" style="margin-top:0.6rem;">Reload History</button>
+      </div>
+      <div class="panel">
+        <h2>API News (APOD)</h2>
+        <div class="toolbar">
+          <label>Count <input type="number" id="newsCount" value="3" min="1" max="10" style="width:60px"/></label>
+          <button class="outline" id="btnFetchNews">Fetch</button>
+        </div>
+        <ul id="newsList" style="list-style:none;padding-left:0;margin:0;font-size:0.65rem;display:grid;gap:0.5rem;"></ul>
+      </div>
+      <div class="panel">
+        <h2>Mission Counts</h2>
+        <div id="missionCounts" style="font-size:0.65rem;line-height:1.4;">Loading...</div>
+        <div class="divider"></div>
+        <button class="outline" id="btnRefreshCounts">Refresh Counts</button>
+      </div>
+      <div class="panel">
+        <h2>Quick Actions</h2>
+        <div class="flex" style="flex-wrap:wrap;gap:0.5rem;">
+          <button class="primary" data-nav="train">Go Train</button>
+          <button class="primary" data-nav="predict">Predict</button>
+          <button class="primary" data-nav="discover">Discoveries</button>
+          <button class="outline" data-nav="prompt">View Prompt</button>
+        </div>
+        <div class="divider"></div>
+        <div style="font-size:0.63rem;line-height:1.5;" class="muted">Use tabs to manage model lifecycle, explore predicted candidates, and inspect recent discoveries. All data is LIVE from NASA endpoints (respect rate limits).</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TRAIN -->
+  <div class="layout" id="tab-train">
+    <div class="split">
+      <div class="panel">
+        <h2>Train / Retrain</h2>
+        <div class="toolbar">
+          <label>Backend
+            <select id="backendSelect">
+              <option value="auto">auto</option>
+              <option value="xgboost">xgboost</option>
+              <option value="fallback">fallback</option>
+            </select>
+          </label>
+          <label><input type="checkbox" id="forceRefresh"/> Force Data Refresh</label>
+        </div>
+        <button class="primary" id="trainBtn">Start Training</button>
+        <div id="trainResult" style="margin-top:0.9rem;font-size:0.7rem;line-height:1.4;"></div>
+        <div class="divider"></div>
+        <div class="muted" style="font-size:0.6rem;">Training pulls Kepler, TESS, K2 tables fresh (if forced) and unifies dispositions. GPU attempted if XGBoost + CUDA present.</div>
+      </div>
+      <div class="panel">
+        <h2>Recent History</h2>
+        <div id="trainHistoryList" style="font-size:0.65rem;line-height:1.4;max-height:300px;overflow:auto;"></div>
+        <button class="outline" id="btnHistoryToChart" style="margin-top:0.6rem;">Push to Chart</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PREDICT -->
+  <div class="layout" id="tab-predict">
+    <div class="panel">
+      <h2>Predict Candidates</h2>
+      <div class="toolbar">
+        <label>Min Conf <input id="minConf" type="number" min="0" max="1" step="0.05" value="0.5" style="width:70px"/></label>
+        <label>Search <input id="searchBox" type="text" placeholder="name fragment" style="width:140px"/></label>
+        <div class="pill-group" id="missionFilters"></div>
+        <button class="primary" id="predictBtn">Predict</button>
+        <button class="outline" id="btnExportCsv" disabled>Export CSV</button>
+      </div>
+      <div id="predictSummary" class="muted" style="font-size:0.62rem; margin-top:-0.3rem; margin-bottom:0.4rem;">No predictions yet.</div>
+      <div class="scroll-x" id="predictionsTableWrapper" style="min-height:140px;">Run prediction to populate.</div>
+    </div>
+  </div>
+
+  <!-- DISCOVERIES -->
+  <div class="layout" id="tab-discover">
+    <div class="panel">
+      <h2>Recent Discoveries</h2>
+      <div class="toolbar">
+        <label>Days <input id="daysInput" type="number" value="30" min="1" max="365" style="width:70px"/></label>
+        <button class="primary" id="discoveriesBtn">Fetch</button>
+      </div>
+      <div id="discoveriesCount" style="font-size:0.65rem;" class="muted">None loaded.</div>
+      <div class="scroll-x" id="discoveriesTable" style="margin-top:0.6rem; min-height:120px;"></div>
+    </div>
+  </div>
+
+  <!-- EXPLORE DATA -->
+  <div class="layout" id="tab-explore">
+    <div class="panel">
+      <h2>Mission Data Explorer</h2>
+      <div class="toolbar" style="margin-top:0.4rem;">
+        <label>Mission
+          <select id="expMission">
+            <option value="kepler">Kepler</option>
+            <option value="tess">TESS</option>
+            <option value="k2">K2</option>
+          </select>
+        </label>
+        <label>Limit <input id="expLimit" type="number" value="50" min="10" max="500" step="10" style="width:70px"/></label>
+        <label>Offset <input id="expOffset" type="number" value="0" min="0" step="50" style="width:80px"/></label>
+        <label>Cols <input id="expCols" type="text" placeholder="comma list or blank" style="width:160px"/></label>
+        <button class="primary" id="btnLoadPage">Load</button>
+        <button class="outline" id="btnPrevPage">Prev</button>
+        <button class="outline" id="btnNextPage">Next</button>
+        <button class="outline" id="btnResetPage">Reset</button>
+      </div>
+      <div id="expMeta" class="muted" style="font-size:0.63rem; margin:0.4rem 0 0.5rem;">No data loaded yet.</div>
+      <div class="scroll-x" id="expTable" style="min-height:160px;">Use Load to fetch mission rows.</div>
+    </div>
+  </div>
+
+  <!-- INSIGHTS -->
+  <div class="layout" id="tab-insight">
+    <div class="panel">
+      <h2>Model Insights</h2>
+      <p class="muted" style="font-size:0.65rem; line-height:1.5;">This demo baseline (fallback or XGBoost) is oriented toward rapid iteration. For production you can integrate: feature importances (XGBoost native), SHAP value visualizations, class imbalance mitigation, and calibration curves. Extend <code>ml_pipeline.py</code> and surface metrics here.</p>
+      <ul style="font-size:0.65rem; line-height:1.5;">
+        <li>Accuracy (last training) displayed in history chart (green trend indicates improvement).</li>
+        <li>Confidence filtering helps surface high-quality candidates.</li>
+        <li>Discrepancies between mission distributions may indicate feature drift.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- PROMPT -->
+  <div class="layout" id="tab-prompt">
+    <div class="panel">
+      <h2>Challenge Prompt</h2>
+      <pre id="promptText">Loading prompt...</pre>
+      <div class="divider"></div>
+      <button class="outline" id="btnCopyPrompt">Copy Prompt</button>
+      <span id="copyStatus" class="muted" style="font-size:0.6rem;margin-left:0.6rem;"></span>
+    </div>
+  </div>
+</main>
+<div class="footer">Live NASA data. Educational use. Model outputs are heuristic classifications and not official confirmations.</div>
+<script>
+// ---------- Helper & State ----------
+const state = { predictions: [], filtered: [], missions: new Set(), history: [], chart: null };
+
+async function j(url, opts){ const r = await fetch(url, opts); if(!r.ok) throw new Error(await r.text()); return r.json(); }
+function $(id){ return document.getElementById(id); }
+
+// ---------- Navigation ----------
+const nav = $('navTabs');
+nav.addEventListener('click', e=>{ if(e.target.tagName==='BUTTON'){ document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active')); e.target.classList.add('active'); const tab = e.target.dataset.tab; document.querySelectorAll('.layout').forEach(l=>l.classList.remove('active')); $('tab-'+tab).classList.add('active'); if(tab==='overview'){ loadStatus(); loadHistory(); } } });
+// Quick nav buttons
+addEventListener('click', e=>{ const navTarget = e.target.getAttribute('data-nav'); if(navTarget){ document.querySelector(`nav button[data-tab="${navTarget}"]`).click(); } });
+
+// ---------- Status ----------
+async function loadStatus(){ try { const data = await j('/api/status'); $('aliveDot').classList.toggle('on', data.service==='ok'); $('statusService').textContent = 'Service: '+data.service; $('statusDetails').textContent = `Model trained: ${data.model_trained}\nBackend: ${data.backend||'-'}\nFeatures: ${data.feature_count}\nLast training: ${data.last_training_time ? new Date(data.last_training_time*1000).toLocaleString() : 'n/a'}`; $('quickStatus').textContent = data.backend?`Backend: ${data.backend}`:'Idle'; } catch(e){ $('statusService').textContent = 'Status error'; } }
+$('btnRefreshStatus').onclick = loadStatus;
+
+// ---------- Prompt ----------
+async function loadPrompt(){ try { const d = await j('/api/prompt'); $('promptText').textContent = d.prompt; } catch(e){ $('promptText').textContent = 'Error loading prompt'; } }
+$('btnCopyPrompt').onclick = async ()=>{ try { await navigator.clipboard.writeText($('promptText').textContent); $('copyStatus').textContent='Copied!'; setTimeout(()=>$('copyStatus').textContent='',1500); } catch(e){ $('copyStatus').textContent='Copy failed'; } };
+
+// ---------- Training ----------
+$('trainBtn').onclick = async ()=>{ const backend = $('backendSelect').value; const force_refresh = $('forceRefresh').checked; const btn = $('trainBtn'); btn.disabled=true; btn.textContent='Training...'; $('trainResult').textContent='Training in progress... live data fetch & model fit.'; try { const res = await j('/api/train',{ method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ backend, force_refresh })}); $('trainResult').innerHTML = `<b>Accuracy:</b> ${(res.accuracy).toFixed(4)}<br><b>Samples:</b> ${res.samples}<br><b>Backend:</b> ${res.backend}<br><b>Features:</b> ${res.feature_count}`; loadHistory(); loadStatus(); } catch(e){ $('trainResult').textContent='Training failed: '+e; } finally { btn.disabled=false; btn.textContent='Start Training'; } };
+
+async function loadHistory(){ try { const h = await j('/api/history'); state.history = h.history || []; if(!state.history.length){ $('historyMeta').textContent='No history yet.'; $('trainHistoryList').textContent=''; drawHistory(); return; } $('historyMeta').textContent = `${state.history.length} runs loaded`; // Build list
+      $('trainHistoryList').innerHTML = state.history.slice().reverse().map(r=>`<div style='margin-bottom:4px;'>${new Date(r.timestamp*1000).toLocaleTimeString()} · acc ${(r.accuracy*100).toFixed(2)}% · ${r.backend} · n=${r.samples}</div>`).join(''); drawHistory(); } catch(e){ $('historyMeta').textContent='History error'; } }
+$('btnReloadHistory').onclick = loadHistory; $('btnHistoryToChart').onclick = drawHistory;
+
+function drawHistory(){ const canvas = $('historyChart'); const ctx = canvas.getContext('2d'); const W = canvas.width = canvas.clientWidth; const H = canvas.height = canvas.clientHeight; ctx.clearRect(0,0,W,H); const runs = state.history; if(!runs.length){ ctx.fillStyle='#234'; ctx.font='12px system-ui'; ctx.fillText('No data',10,18); return; } const acc = runs.map(r=>r.accuracy); const max = Math.max(...acc,1); const min = Math.min(...acc,0); const pad = 18; const xStep = (W - pad*2) / Math.max(runs.length-1,1); ctx.strokeStyle='#1d4466'; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(pad,pad); ctx.lineTo(pad,H-pad); ctx.lineTo(W-pad,H-pad); ctx.stroke(); ctx.strokeStyle='#2ea6ff'; ctx.lineWidth=2; ctx.beginPath(); acc.forEach((a,i)=>{ const x = pad + i*xStep; const y = H - pad - ((a - min)/(max - min||1)) * (H - pad*2); if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y); }); ctx.stroke(); // Points
+    acc.forEach((a,i)=>{ const x = pad + i*xStep; const y = H - pad - ((a - min)/(max - min||1)) * (H - pad*2); ctx.fillStyle='#55c2ff'; ctx.beginPath(); ctx.arc(x,y,4,0,Math.PI*2); ctx.fill(); }); ctx.fillStyle='#6fa4c7'; ctx.font='10px system-ui'; ctx.fillText(`acc ${(acc[acc.length-1]*100).toFixed(2)}%`, W - 90, pad + 10); }
+
+// ---------- Predictions ----------
+$('predictBtn').onclick = loadPredictions;
+$('searchBox').addEventListener('input', filterPredictions);
+function buildMissionFilters(){ const container=$('missionFilters'); container.innerHTML=''; const missions = [...new Set(state.predictions.map(p=>p.mission))]; missions.forEach(m=>{ const pill=document.createElement('div'); pill.className='pill active'; pill.textContent=m; pill.dataset.mission=m; pill.onclick=()=>{ pill.classList.toggle('active'); filterPredictions(); }; container.appendChild(pill); }); }
+function filterPredictions(){ const search= $('searchBox').value.toLowerCase(); const activeMissions=[...document.querySelectorAll('#missionFilters .pill.active')].map(p=>p.dataset.mission); state.filtered = state.predictions.filter(r=>{ if(activeMissions.length && !activeMissions.includes(r.mission)) return false; if(search){ const name = r.kepoi_name||r.toipfx||r.epic_name||''; if(!String(name).toLowerCase().includes(search)) return false; } return true; }); renderPredictions(); }
+async function loadPredictions(){ const c = parseFloat($('minConf').value)||0; const btn=$('predictBtn'); btn.disabled=true; btn.textContent='Predicting...'; $('predictSummary').textContent='Fetching & scoring live candidates...'; try { const res = await j('/api/predict?autotrain=1&min_confidence='+c); state.predictions = res.predictions||[]; if(!state.predictions.length){ $('predictionsTableWrapper').textContent='No predictions returned (try lower confidence or retrain).'; $('predictSummary').textContent='0 rows.'; $('btnExportCsv').disabled=true; return; } buildMissionFilters(); filterPredictions(); $('predictSummary').textContent=`Total: ${state.predictions.length} | Showing filtered: ${state.filtered.length}`; $('btnExportCsv').disabled=false; } catch(e){ $('predictionsTableWrapper').textContent='Prediction failed: '+e; $('predictSummary').textContent='Error.'; $('btnExportCsv').disabled=true; } finally { btn.disabled=false; btn.textContent='Predict'; } }
+function renderPredictions(){ if(!state.filtered.length){ $('predictionsTableWrapper').textContent='No rows match filters.'; return; } const cols = Object.keys(state.filtered[0]).filter(c=>!['confidence','ml_prediction'].includes(c)).slice(0,12); let html='<table><thead><tr><th>Mission</th><th>Name</th><th>Pred</th><th>Conf</th>'+cols.map(c=>`<th>${c}</th>`).join('')+'</tr></thead><tbody>'; state.filtered.slice(0,200).forEach(r=>{ const name=r.kepoi_name||r.toipfx||r.epic_name||'-'; let predClass='b-candidate'; if(r.ml_prediction==1) predClass='b-confirmed'; else if(r.ml_prediction==-1) predClass='b-fp'; html+=`<tr><td>${r.mission}</td><td>${name}</td><td><span class='badge ${predClass}'>${r.ml_prediction}</span></td><td>${r.confidence? (r.confidence*100).toFixed(1)+'%':''}</td>${cols.map(c=>`<td>${r[c]??''}</td>`).join('')}</tr>`; }); html+='</tbody></table>'; $('predictionsTableWrapper').innerHTML=html; }
+$('btnExportCsv').onclick=()=>{ if(!state.filtered.length) return; const cols = Object.keys(state.filtered[0]); const csv = [cols.join(',')].concat(state.filtered.map(r=> cols.map(c=> JSON.stringify(r[c] ?? '')).join(','))).join('\n'); const blob = new Blob([csv], {type:'text/csv'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='predictions.csv'; a.click(); URL.revokeObjectURL(a.href); };
+
+// ---------- Discoveries ----------
+$('discoveriesBtn').onclick = async ()=>{ const days=parseInt($('daysInput').value)||30; const btn=$('discoveriesBtn'); btn.disabled=true; btn.textContent='Loading...'; $('discoveriesTable').textContent='Fetching live data...'; try { const res = await j('/api/latest?days='+days); $('discoveriesCount').textContent=`Rows: ${res.count}`; if(!res.count){ $('discoveriesTable').textContent='No recent discoveries.'; return; } const rows=res.discoveries; const cols=Object.keys(rows[0]).slice(0,14); let html='<table><thead><tr>'+cols.map(c=>`<th>${c}</th>`).join('')+'</tr></thead><tbody>'; rows.slice(0,250).forEach(r=>{ html+='<tr>'+cols.map(c=>`<td>${r[c]??''}</td>`).join('')+'</tr>'; }); html+='</tbody></table>'; $('discoveriesTable').innerHTML=html; } catch(e){ $('discoveriesTable').textContent='Error: '+e; } finally { btn.disabled=false; btn.textContent='Fetch'; } };
+
+// ---------- News ----------
+$('btnFetchNews').onclick = async ()=>{ const count=parseInt($('newsCount').value)||3; const list=$('newsList'); list.innerHTML='<li class="muted">Loading...</li>'; try { const res = await j('/api/news?count='+count); if(!res.count){ list.innerHTML='<li class="muted">No items.</li>'; return; } list.innerHTML = res.items.map(it=>`<li><a class='link' href='${it.url||'#'}' target='_blank'>${it.title||it.date}</a><div class='muted' style='margin-top:2px;'>${it.date||''}</div></li>`).join(''); } catch(e){ list.innerHTML='<li class="muted">Error.</li>'; } };
+
+// -------- Data Explorer --------
+const expMission = ()=> $('expMission').value;
+function buildPageUrl(){ const mission=expMission(); const limit=parseInt($('expLimit').value)||50; const offset=parseInt($('expOffset').value)||0; const cols=$('expCols').value.trim(); let url=`/api/mission-page?mission=${mission}&limit=${limit}&offset=${offset}`; if(cols) url+=`&cols=${encodeURIComponent(cols)}`; return url; }
+async function loadMissionPage(){ $('expMeta').textContent='Loading...'; $('expTable').textContent='Loading...'; try { const data= await j(buildPageUrl()); const { total, offset, limit, rows, columns, mission } = data; $('expMeta').textContent = `Mission ${mission} | Showing ${rows.length} rows (offset ${offset}) of total ${total} | Columns: ${columns.length}`; if(!rows.length){ $('expTable').textContent='No rows at this offset.'; return; } let html='<table><thead><tr>'+columns.map(c=>`<th>${c}</th>`).join('')+'</tr></thead><tbody>'; rows.forEach(r=>{ html+='<tr>'+columns.map(c=>`<td>${r[c]===null||r[c]===undefined?'':r[c]}</td>`).join('')+'</tr>'; }); html+='</tbody></table>'; $('expTable').innerHTML=html; } catch(e){ $('expMeta').textContent='Error loading page.'; $('expTable').textContent=e; } }
+$('btnLoadPage').onclick=()=>{ $('expOffset').value = parseInt($('expOffset').value)||0; loadMissionPage(); };
+$('btnPrevPage').onclick=()=>{ const off=parseInt($('expOffset').value)||0; const limit=parseInt($('expLimit').value)||50; const next=Math.max(0, off - limit); $('expOffset').value=next; loadMissionPage(); };
+$('btnNextPage').onclick=()=>{ const off=parseInt($('expOffset').value)||0; const limit=parseInt($('expLimit').value)||50; $('expOffset').value=off+limit; loadMissionPage(); };
+$('btnResetPage').onclick=()=>{ $('expOffset').value=0; loadMissionPage(); };
+// Optional auto-load first Kepler page when tab opened
+nav.addEventListener('click', e=>{ if(e.target.dataset.tab==='explore'){ if($('expMeta').textContent.includes('No data')) loadMissionPage(); }});
+</script>
+</body>
+</html>
